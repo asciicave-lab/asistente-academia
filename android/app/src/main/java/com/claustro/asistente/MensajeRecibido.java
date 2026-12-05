@@ -17,6 +17,12 @@ public class MensajeRecibido {
     public String resumen;
     public String respuestaSugerida;
     public String clasificadoPor;
+    /** Estado de la respuesta (lo añade n8n al unir mensajes y respuestas). */
+    public boolean respondido;
+    public String respuestaCanal = "";
+    public String respuestaModo = "";
+    public String respuestaFecha = "";
+    public String respuestaTexto = "";
     /** JSON original, para pasarlo entre pantallas. */
     public String json;
 
@@ -34,17 +40,40 @@ public class MensajeRecibido {
         m.resumen = o.optString("resumen", m.mensaje);
         m.respuestaSugerida = o.optString("respuesta_sugerida");
         m.clasificadoPor = o.optString("clasificado_por", "reglas");
+        m.respondido = o.optBoolean("respondido", false);
+        JSONObject r = o.optJSONObject("respuesta");
+        if (r != null) {
+            m.respuestaCanal = r.optString("canal");
+            m.respuestaModo = r.optString("modo");
+            m.respuestaFecha = r.optString("fecha");
+            m.respuestaTexto = r.optString("texto");
+        }
         m.json = o.toString();
         return m;
     }
 
     public boolean esUrgente() {
-        return "ALTA".equals(urgencia);
+        return "ALTA".equals(urgencia) && !respondido;
+    }
+
+    public boolean contactoEsEmail() {
+        return contacto != null && contacto.contains("@");
+    }
+
+    /** "Respondido por email (modo prueba) el 05/12 18:42" */
+    public String descripcionRespuesta() {
+        String canal = "whatsapp".equals(respuestaCanal) ? "por WhatsApp" : "por email";
+        String modo = "prueba".equals(respuestaModo) ? " (modo prueba: no se envió de verdad)" : "";
+        return "✓ Respondido " + canal + modo + " · " + fechaCorta(respuestaFecha);
+    }
+
+    public String fechaCorta() {
+        return fechaCorta(fecha);
     }
 
     /** "2026-12-05T18:42:10.123+01:00" → "05/12 18:42" */
-    public String fechaCorta() {
-        if (fecha == null || fecha.length() < 16) return "";
-        return fecha.substring(8, 10) + "/" + fecha.substring(5, 7) + " " + fecha.substring(11, 16);
+    static String fechaCorta(String iso) {
+        if (iso == null || iso.length() < 16) return "";
+        return iso.substring(8, 10) + "/" + iso.substring(5, 7) + " " + iso.substring(11, 16);
     }
 }

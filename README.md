@@ -1,11 +1,11 @@
 # Asistente de la academia · App Android + n8n + IA
 
-App Android para las familias y los alumnos de un centro de estudios, con **n8n como backend**: no hay servidor programado a mano. Los mensajes llegan a n8n por webhook, **una IA (Google Gemini) los clasifica y redacta una respuesta**, y el profesor la revisa en la propia app antes de enviarla.
+App Android para las familias y los alumnos de un centro de estudios, con **n8n como backend**: no hay servidor programado a mano. Los mensajes llegan a n8n por webhook, **una IA (Google Gemini) los clasifica y redacta una respuesta**, y el profesor la revisa, la edita y la envía desde la propia app. Por defecto funciona en **modo prueba**: las respuestas por email se registran, pero no se envían de verdad.
 
 | Familias | Profesor |
 |---|---|
 | ![Inicio](docs/1-inicio.png) | ![Detalle](docs/3-detalle-profesor.png) |
-| ![Enviado](docs/2-falta-enviada.png) | |
+| ![Enviado](docs/2-falta-enviada.png) | ![Bandeja](docs/4-bandeja-respondidos.png) |
 
 ## Cómo funciona
 
@@ -22,6 +22,8 @@ flowchart LR
     R --> REG
     REG --> A
     P[App · Zona profesor] -- GET /webhook/academia/bandeja<br/>cabecera X-Profesor-Clave --> W2[n8n: Bandeja] --> REG
+    P -- POST /webhook/academia/responder --> W3[n8n: Enviar respuesta] --> RES[(respuestas.jsonl)]
+    W2 --> RES
 ```
 
 **Flujo 1 · Recibir mensajes** ([`n8n/1-recibir-mensajes.json`](n8n/1-recibir-mensajes.json))
@@ -32,9 +34,16 @@ flowchart LR
 5. **Plan B:** si no hay clave de Gemini, si se agota la cuota o si responde mal, se clasifica con reglas de palabras clave. **El servicio nunca se cae por culpa de la IA.**
 6. **Registro** en `mensajes.jsonl` (un JSON por línea), y **respuesta a la app** con la referencia y un texto para la familia, por ejemplo "Hemos anotado la falta de Pablo (jueves)".
 
-**Flujo 2 · Bandeja del profesor** ([`n8n/2-bandeja-profesor.json`](n8n/2-bandeja-profesor.json)): comprueba la clave de profesor, lee el registro y devuelve los mensajes más recientes primero, con el número de urgentes.
+**Flujo 2 · Bandeja del profesor** ([`n8n/2-bandeja-profesor.json`](n8n/2-bandeja-profesor.json)): comprueba la clave de profesor, lee los mensajes y las respuestas, y devuelve los más recientes primero, marcando cuáles están **respondidos** o **pendientes**, con el total de pendientes y de urgentes sin responder.
 
-**La IA propone y el profesor decide:** la respuesta nunca se envía sola. El profesor la revisa y la manda por email o WhatsApp desde la app.
+**Flujo 3 · Enviar respuesta** ([`n8n/3-enviar-respuesta.json`](n8n/3-enviar-respuesta.json)):
+1. Comprueba la clave de profesor (401) y busca el mensaje original por su referencia (404 si no existe).
+2. Decide el canal. Si el contacto es un **email**, n8n envía la respuesta. Si es un **teléfono**, el profesor la manda por WhatsApp desde su móvil y n8n solo la **marca como respondida**. Si se pide un email para un teléfono, responde 400 con el motivo.
+3. Guarda la respuesta en `respuestas.jsonl` (canal, modo, destinatario, asunto, texto y hora de Madrid) y confirma a la app.
+
+**Modo prueba (`ACADEMIA_MODO_ENVIO=prueba`, el valor por defecto):** el email no sale. Queda registrado y la app avisa con "Modo prueba: … no se ha enviado de verdad". Para enviarlo de verdad, añade un nodo *Send Email* con tus credenciales SMTP (por ejemplo, una contraseña de aplicación de Gmail) antes de "Registrar en respuestas.jsonl" y pon `ACADEMIA_MODO_ENVIO=real`.
+
+**La IA propone y el profesor decide:** la respuesta nunca se envía sola. El profesor la revisa, puede editarla y la envía con un botón.
 
 ## La app Android
 
@@ -44,8 +53,8 @@ Hecha en Java, con Material 3 y ViewBinding, para Android 7 o superior. Está ad
 |---|---|
 | Inicio | Avisar de una falta, pedir información, clase de prueba, otra consulta |
 | Formulario | Valida los datos, envía a n8n y muestra la categoría y la respuesta |
-| Zona profesor | Pide la clave (no se guarda en el móvil) y muestra la bandeja con colores por categoría y avisos de urgente |
-| Detalle | Mensaje original y respuesta sugerida, con los botones **Copiar** y **Responder** (email o WhatsApp) |
+| Zona profesor | Pide la clave (no se guarda en el móvil) y muestra la bandeja con colores por categoría, avisos de urgente y estado **Pendiente / ✓ Respondido**. Se recarga al volver de un mensaje |
+| Detalle | Mensaje original y respuesta sugerida **editable**. Si el contacto es un email: **Enviar por email** (vía n8n). Si es un teléfono: **Abrir WhatsApp** con el texto escrito y **Marcar respondido**. Una vez respondido, muestra cuándo, por qué canal y el texto enviado |
 | Ajustes | Dirección de n8n y clave de la app |
 
 - La red va en segundo plano (`ExecutorService`), y los errores salen en español y claros: sin conexión, clave incorrecta o flujo no publicado.
@@ -59,12 +68,14 @@ Hecha en Java, con Material 3 y ViewBinding, para Android 7 o superior. Está ad
    ACADEMIA_CLAVE_PROFESOR=<tu clave de profesor>
    GEMINI_API_KEY=            # opcional: clave gratuita de https://aistudio.google.com
    GEMINI_MODELO=gemini-flash-latest
+   ACADEMIA_MODO_ENVIO=prueba   # "real" cuando añadas el nodo Send Email
    ```
    Crea la carpeta `archivos/academia/`, importa y publica los flujos:
    ```powershell
    node --env-file=.env node_modules/n8n/bin/n8n import:workflow --separate --input=<ruta>\n8n
    node --env-file=.env node_modules/n8n/bin/n8n publish:workflow --id=AcademiaMsjWf001
    node --env-file=.env node_modules/n8n/bin/n8n publish:workflow --id=AcademiaBndjWf02
+   node --env-file=.env node_modules/n8n/bin/n8n publish:workflow --id=AcademiaRespWf03
    ```
 2. **La app:** ábrela en Android Studio (carpeta `android`) o compila con `.\gradlew.bat assembleDebug` (con Java 17 o 21).
 3. **Conectarlas:** en el móvil, en *Ajustes*, pon `http://<IP de tu PC>:5678` (la IP se ve con `ipconfig`) y la clave de la app. El móvil tiene que estar en la misma WiFi, y la primera vez Windows pedirá permitir a Node.js en el cortafuegos. En el emulador, la dirección es `http://10.0.2.2:5678`.

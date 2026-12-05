@@ -62,13 +62,33 @@
       "parameters": { "operation": "text", "options": {} }
     },
     {
+      "id": "d2000000-0002-4000-8000-000000000008",
+      "name": "Leer respuestas.jsonl",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [880, 300],
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput",
+      "parameters": { "fileSelector": "={{ $env.ARCHIVOS }}/academia/respuestas.jsonl", "options": {} }
+    },
+    {
+      "id": "d2000000-0002-4000-8000-000000000009",
+      "name": "Extraer respuestas",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [1100, 300],
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput",
+      "parameters": { "operation": "text", "options": {} }
+    },
+    {
       "id": "d2000000-0002-4000-8000-000000000006",
-      "name": "Ordenar y resumir",
+      "name": "Unir, ordenar y resumir",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [880, 300],
+      "position": [1320, 300],
       "parameters": {
-        "jsCode": "// Cada línea del archivo es un mensaje en JSON. Los más recientes primero, máximo 100.\nconst texto = $input.first()?.json?.data ?? '';\nconst mensajes = String(texto).split('\\n').filter((l) => l.trim()).flatMap((l) => {\n  try { return [JSON.parse(l)]; } catch { return []; }\n}).reverse();\n\nconst porCategoria = {};\nfor (const m of mensajes) porCategoria[m.categoria] = (porCategoria[m.categoria] ?? 0) + 1;\n\nreturn [{ json: {\n  ok: true,\n  total: mensajes.length,\n  urgentes: mensajes.filter((m) => m.urgencia === 'ALTA').length,\n  porCategoria,\n  mensajes: mensajes.slice(0, 100),\n} }];"
+        "jsCode": "// Cada línea de los archivos es un JSON. Se une cada mensaje con su respuesta (si la tiene).\nconst leer = (texto) => String(texto ?? '').split('\\n').filter((l) => l.trim()).flatMap((l) => {\n  try { return [JSON.parse(l)]; } catch { return []; }\n});\n\nconst respuestas = {};\nfor (const r of leer($input.first()?.json?.data)) respuestas[r.referencia] = r; // la última gana\n\nconst mensajes = leer($('Extraer texto').first()?.json?.data).reverse().map((m) => ({\n  ...m,\n  respondido: Boolean(respuestas[m.referencia]),\n  respuesta: respuestas[m.referencia] ?? null,\n}));\n\nconst porCategoria = {};\nfor (const m of mensajes) porCategoria[m.categoria] = (porCategoria[m.categoria] ?? 0) + 1;\n\nreturn [{ json: {\n  ok: true,\n  total: mensajes.length,\n  pendientes: mensajes.filter((m) => !m.respondido).length,\n  urgentes: mensajes.filter((m) => m.urgencia === 'ALTA' && !m.respondido).length,\n  porCategoria,\n  mensajes: mensajes.slice(0, 100),\n} }];"
       }
     },
     {
@@ -76,7 +96,7 @@
       "name": "Responder con la bandeja",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
-      "position": [1100, 300],
+      "position": [1540, 300],
       "parameters": { "respondWith": "json", "responseBody": "={{ $json }}", "options": {} }
     }
   ],
@@ -87,8 +107,10 @@
       [{ "node": "Rechazar (401)", "type": "main", "index": 0 }]
     ] },
     "Leer mensajes.jsonl": { "main": [[{ "node": "Extraer texto", "type": "main", "index": 0 }]] },
-    "Extraer texto": { "main": [[{ "node": "Ordenar y resumir", "type": "main", "index": 0 }]] },
-    "Ordenar y resumir": { "main": [[{ "node": "Responder con la bandeja", "type": "main", "index": 0 }]] }
+    "Extraer texto": { "main": [[{ "node": "Leer respuestas.jsonl", "type": "main", "index": 0 }]] },
+    "Leer respuestas.jsonl": { "main": [[{ "node": "Extraer respuestas", "type": "main", "index": 0 }]] },
+    "Extraer respuestas": { "main": [[{ "node": "Unir, ordenar y resumir", "type": "main", "index": 0 }]] },
+    "Unir, ordenar y resumir": { "main": [[{ "node": "Responder con la bandeja", "type": "main", "index": 0 }]] }
   },
   "pinData": {}
 }

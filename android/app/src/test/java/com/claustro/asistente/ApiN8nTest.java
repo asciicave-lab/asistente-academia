@@ -58,4 +58,40 @@ public class ApiN8nTest {
     public void respuestaRotaDaError() throws Exception {
         ApiN8n.leerResultado("esto no es json");
     }
+
+    // ---------- Responder ----------
+
+    @Test
+    public void construyeLaRespuestaDelProfesor() throws Exception {
+        JSONObject cuerpo = ApiN8n.construirRespuesta("MSG-1", "  Hola, Marta  ", "email");
+        assertEquals("MSG-1", cuerpo.getString("referencia"));
+        assertEquals("Hola, Marta", cuerpo.getString("texto"));
+        assertEquals("email", cuerpo.getString("canal"));
+    }
+
+    @Test
+    public void leeLaConfirmacionDeEnvio() throws Exception {
+        ApiN8n.Confirmacion c = ApiN8n.leerConfirmacion("{\"ok\":true,\"canal\":\"email\",\"modo\":\"prueba\","
+                + "\"fecha\":\"2026-12-05T16:40:00.000+01:00\",\"mensaje\":\"Modo prueba: no se ha enviado de verdad\"}");
+        assertEquals("Modo prueba: no se ha enviado de verdad", c.mensaje);
+        assertEquals("prueba", c.modo);
+        assertEquals("05/12 16:40", MensajeRecibido.fechaCorta(c.fecha));
+    }
+
+    @Test
+    public void leeElEstadoRespondidoDeLaBandeja() throws Exception {
+        ApiN8n.Bandeja b = ApiN8n.leerBandeja("{\"total\":2,\"pendientes\":1,\"urgentes\":0,\"mensajes\":["
+                + "{\"referencia\":\"MSG-2\",\"categoria\":\"FALTA\",\"urgencia\":\"ALTA\",\"contacto\":\"600111222\","
+                + "\"respondido\":true,\"respuesta\":{\"canal\":\"whatsapp\",\"modo\":\"manual\","
+                + "\"fecha\":\"2026-12-05T18:50:00.000+01:00\",\"texto\":\"Anotado\"}},"
+                + "{\"referencia\":\"MSG-1\",\"categoria\":\"INFORMACION\",\"contacto\":\"ana@correo.es\"}]}");
+        assertEquals(1, b.pendientes);
+        MensajeRecibido respondido = b.mensajes.get(0);
+        assertTrue(respondido.respondido);
+        assertFalse("Un mensaje respondido ya no cuenta como urgente", respondido.esUrgente());
+        assertEquals("Anotado", respondido.respuestaTexto);
+        assertTrue(respondido.descripcionRespuesta().contains("por WhatsApp"));
+        assertTrue(b.mensajes.get(1).contactoEsEmail());
+        assertFalse(b.mensajes.get(1).respondido);
+    }
 }

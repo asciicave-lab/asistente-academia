@@ -49,14 +49,29 @@ public class ApiN8n {
         }
     }
 
+    /** Lo que n8n responde al enviar una respuesta: texto para el profesor, modo y hora (de Madrid). */
+    public static class Confirmacion {
+        public final String mensaje;
+        public final String modo;
+        public final String fecha;
+
+        Confirmacion(String mensaje, String modo, String fecha) {
+            this.mensaje = mensaje;
+            this.modo = modo;
+            this.fecha = fecha;
+        }
+    }
+
     /** La bandeja del profesor. */
     public static class Bandeja {
         public final int total;
+        public final int pendientes;
         public final int urgentes;
         public final List<MensajeRecibido> mensajes;
 
-        Bandeja(int total, int urgentes, List<MensajeRecibido> mensajes) {
+        Bandeja(int total, int pendientes, int urgentes, List<MensajeRecibido> mensajes) {
             this.total = total;
+            this.pendientes = pendientes;
             this.urgentes = urgentes;
             this.mensajes = mensajes;
         }
@@ -84,6 +99,18 @@ public class ApiN8n {
         return leerBandeja(respuesta);
     }
 
+    /**
+     * Envía (o marca como enviada) la respuesta del profesor.
+     * canal "email": n8n la envía (en modo prueba solo la registra).
+     * canal "whatsapp": el profesor ya la mandó desde su móvil; n8n solo la marca como respondida.
+     */
+    public Confirmacion enviarRespuesta(String claveProfesor, String referencia, String texto, String canal)
+            throws ErrorApi {
+        String cuerpo = construirRespuesta(referencia, texto, canal).toString();
+        String respuesta = llamar("POST", "/webhook/academia/responder", cuerpo, "X-Profesor-Clave", claveProfesor);
+        return leerConfirmacion(respuesta);
+    }
+
     // ---------------------------------------------------------------- JSON (estático para poder probarlo)
 
     static JSONObject construirMensaje(String tipo, String nombre, String contacto, String alumno, String mensaje) {
@@ -96,6 +123,23 @@ public class ApiN8n {
                     .put("mensaje", mensaje.trim());
         } catch (JSONException e) {
             throw new IllegalStateException(e);
+        }
+    }
+
+    static JSONObject construirRespuesta(String referencia, String texto, String canal) {
+        try {
+            return new JSONObject().put("referencia", referencia).put("texto", texto.trim()).put("canal", canal);
+        } catch (JSONException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    static Confirmacion leerConfirmacion(String json) throws ErrorApi {
+        try {
+            JSONObject o = new JSONObject(json);
+            return new Confirmacion(o.getString("mensaje"), o.optString("modo"), o.optString("fecha"));
+        } catch (JSONException e) {
+            throw new ErrorApi("La respuesta del servidor no es válida", 0);
         }
     }
 
@@ -119,7 +163,8 @@ public class ApiN8n {
                     mensajes.add(MensajeRecibido.desdeJson(lista.getJSONObject(i)));
                 }
             }
-            return new Bandeja(o.optInt("total", mensajes.size()), o.optInt("urgentes", 0), mensajes);
+            int total = o.optInt("total", mensajes.size());
+            return new Bandeja(total, o.optInt("pendientes", total), o.optInt("urgentes", 0), mensajes);
         } catch (JSONException e) {
             throw new ErrorApi("La respuesta del servidor no es válida", 0);
         }

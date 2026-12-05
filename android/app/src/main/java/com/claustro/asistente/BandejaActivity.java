@@ -42,6 +42,12 @@ public class BandejaActivity extends AppCompatActivity {
 
         vista.lista.setLayoutManager(new LinearLayoutManager(this));
         vista.lista.setAdapter(adaptador);
+    }
+
+    /** Se recarga cada vez que se vuelve a la bandeja (por ejemplo, después de responder un mensaje). */
+    @Override
+    protected void onResume() {
+        super.onResume();
         cargar();
     }
 
@@ -50,7 +56,8 @@ public class BandejaActivity extends AppCompatActivity {
         Ajustes ajustes = new Ajustes(this);
         Tareas.ejecutar(() -> ajustes.api().obtenerBandeja(clave), bandeja -> {
             vista.progreso.setVisibility(View.GONE);
-            vista.resumen.setText(bandeja.total + " mensajes · " + bandeja.urgentes + " urgentes");
+            vista.resumen.setText(bandeja.total + " mensajes · " + bandeja.pendientes + " pendientes · "
+                    + bandeja.urgentes + " urgentes");
             vista.vacio.setVisibility(bandeja.mensajes.isEmpty() ? View.VISIBLE : View.GONE);
             adaptador.poner(bandeja.mensajes);
         }, error -> {
@@ -84,12 +91,17 @@ public class BandejaActivity extends AppCompatActivity {
             fila.vista.etiqueta.setText(Categorias.nombre(m.categoria));
             fila.vista.etiqueta.setBackgroundTintList(ColorStateList.valueOf(color));
             fila.vista.urgente.setVisibility(m.esUrgente() ? View.VISIBLE : View.GONE);
+            fila.vista.estado.setText(m.respondido ? "✓ Respondido" : "Pendiente");
+            fila.vista.estado.setTextColor(ContextCompat.getColor(BandejaActivity.this,
+                    m.respondido ? R.color.verde : R.color.texto_suave));
+            fila.vista.getRoot().setAlpha(m.respondido ? 0.7f : 1f);
             fila.vista.fecha.setText(m.fechaCorta());
             fila.vista.nombre.setText(m.alumno.isEmpty() ? m.nombre : m.nombre + " · " + m.alumno);
             fila.vista.resumen.setText(m.resumen);
             fila.vista.getRoot().setOnClickListener(v -> {
                 Intent abrir = new Intent(BandejaActivity.this, MensajeActivity.class);
                 abrir.putExtra(MensajeActivity.EXTRA_JSON, m.json);
+                abrir.putExtra(MensajeActivity.EXTRA_CLAVE, clave);
                 startActivity(abrir);
             });
         }

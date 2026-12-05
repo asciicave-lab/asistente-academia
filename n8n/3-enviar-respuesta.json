@@ -1,0 +1,146 @@
+{
+  "id": "AcademiaRespWf03",
+  "name": "Academia · 3 · Enviar respuesta (modo prueba)",
+  "active": false,
+  "settings": { "executionOrder": "v1", "timezone": "Europe/Madrid" },
+  "nodes": [
+    {
+      "id": "d3000000-0003-4000-8000-000000000001",
+      "name": "Respuesta del profesor",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 300],
+      "webhookId": "7c1e2a40-1b2c-4d3e-9f10-acad00000003",
+      "parameters": { "httpMethod": "POST", "path": "academia/responder", "responseMode": "responseNode", "options": {} }
+    },
+    {
+      "id": "d3000000-0003-4000-8000-000000000002",
+      "name": "¿Clave de profesor correcta?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [220, 300],
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "loose" },
+          "conditions": [{
+            "id": "e3000000-0000-4000-8000-000000000001",
+            "leftValue": "={{ $json.headers['x-profesor-clave'] }}",
+            "rightValue": "={{ $env.ACADEMIA_CLAVE_PROFESOR }}",
+            "operator": { "type": "string", "operation": "equals" }
+          }],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "d3000000-0003-4000-8000-000000000003",
+      "name": "Rechazar (401)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [440, 520],
+      "parameters": { "respondWith": "json", "responseBody": "={{ { \"ok\": false, \"error\": \"Clave de profesor incorrecta\" } }}", "options": { "responseCode": 401 } }
+    },
+    {
+      "id": "d3000000-0003-4000-8000-000000000004",
+      "name": "Leer mensajes.jsonl",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [440, 300],
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput",
+      "parameters": { "fileSelector": "={{ $env.ARCHIVOS }}/academia/mensajes.jsonl", "options": {} }
+    },
+    {
+      "id": "d3000000-0003-4000-8000-000000000005",
+      "name": "Extraer texto",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [660, 300],
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput",
+      "parameters": { "operation": "text", "options": {} }
+    },
+    {
+      "id": "d3000000-0003-4000-8000-000000000006",
+      "name": "Buscar mensaje y preparar envío",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [880, 300],
+      "parameters": {
+        "jsCode": "// Busca el mensaje original por su referencia y decide por qué canal se responde.\nconst peticion = $('Respuesta del profesor').first().json.body ?? {};\nconst referencia = String(peticion.referencia ?? '').trim();\nconst texto = String(peticion.texto ?? '').trim().slice(0, 2000);\nconst canalPedido = peticion.canal === 'whatsapp' ? 'whatsapp' : 'email';\nconst error = (codigo, mensaje) => [{ json: { valido: false, codigo, error: mensaje } }];\n\nif (!referencia) return error(400, 'Falta la referencia del mensaje');\nif (texto.length < 5) return error(400, 'La respuesta es demasiado corta');\n\nconst lineas = String($input.first()?.json?.data ?? '').split('\\n').filter((l) => l.trim());\nconst original = lineas.map((l) => { try { return JSON.parse(l); } catch { return null; } })\n  .find((m) => m?.referencia === referencia);\nif (!original) return error(404, `No existe el mensaje ${referencia}`);\n\nconst esEmail = String(original.contacto).includes('@');\nif (canalPedido === 'email' && !esEmail) {\n  return error(400, 'Este contacto es un teléfono: respóndelo por WhatsApp desde tu móvil y márcalo como respondido');\n}\n\nconst modoEnvio = ($env.ACADEMIA_MODO_ENVIO || 'prueba').toLowerCase();\nconst ahora = $now.setZone('Europe/Madrid');\nconst registro = {\n  referencia,\n  fecha: ahora.toISO(),\n  canal: canalPedido,\n  // WhatsApp lo envía el profesor desde su móvil: aquí solo se marca como respondido\n  modo: canalPedido === 'whatsapp' ? 'manual' : modoEnvio,\n  para: original.contacto,\n  asunto: 'Centro de estudios Claustro · Respuesta a tu mensaje ' + referencia,\n  texto,\n};\n\nconst mensajeApp = canalPedido === 'whatsapp'\n  ? 'Mensaje marcado como respondido por WhatsApp'\n  : registro.modo === 'prueba'\n    ? `Modo prueba: el email para ${original.contacto} se ha registrado, pero no se ha enviado de verdad`\n    : `Email enviado a ${original.contacto}`;\n\nreturn [{ json: {\n  valido: true,\n  registro,\n  linea: JSON.stringify(registro) + '\\n',\n  respuestaApp: { ok: true, referencia, canal: registro.canal, modo: registro.modo, fecha: registro.fecha, mensaje: mensajeApp },\n} }];"
+      }
+    },
+    {
+      "id": "d3000000-0003-4000-8000-000000000007",
+      "name": "¿Se puede responder?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1100, 300],
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "loose" },
+          "conditions": [{
+            "id": "e3000000-0000-4000-8000-000000000002",
+            "leftValue": "={{ $json.valido }}",
+            "rightValue": "",
+            "operator": { "type": "boolean", "operation": "true", "singleValue": true }
+          }],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "d3000000-0003-4000-8000-000000000008",
+      "name": "No se puede responder",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1320, 520],
+      "parameters": { "respondWith": "json", "responseBody": "={{ { \"ok\": false, \"error\": $json.error } }}", "options": { "responseCode": "={{ $json.codigo }}" } }
+    },
+    {
+      "id": "d3000000-0003-4000-8000-000000000009",
+      "name": "Envío a archivo",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [1320, 300],
+      "parameters": { "operation": "toText", "sourceProperty": "linea", "options": { "fileName": "respuestas.jsonl" } }
+    },
+    {
+      "id": "d3000000-0003-4000-8000-000000000010",
+      "name": "Registrar en respuestas.jsonl",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [1540, 300],
+      "notes": "MODO PRUEBA: el email no se envía, solo se registra aquí. Para enviarlo de verdad, añade antes de este nodo un nodo 'Send Email' con tus credenciales SMTP y pon ACADEMIA_MODO_ENVIO=real.",
+      "notesInFlow": true,
+      "parameters": { "operation": "write", "fileName": "={{ $env.ARCHIVOS }}/academia/respuestas.jsonl", "options": { "append": true } }
+    },
+    {
+      "id": "d3000000-0003-4000-8000-000000000011",
+      "name": "Confirmar a la app",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1760, 300],
+      "parameters": { "respondWith": "json", "responseBody": "={{ $('Buscar mensaje y preparar envío').first().json.respuestaApp }}", "options": {} }
+    }
+  ],
+  "connections": {
+    "Respuesta del profesor": { "main": [[{ "node": "¿Clave de profesor correcta?", "type": "main", "index": 0 }]] },
+    "¿Clave de profesor correcta?": { "main": [
+      [{ "node": "Leer mensajes.jsonl", "type": "main", "index": 0 }],
+      [{ "node": "Rechazar (401)", "type": "main", "index": 0 }]
+    ] },
+    "Leer mensajes.jsonl": { "main": [[{ "node": "Extraer texto", "type": "main", "index": 0 }]] },
+    "Extraer texto": { "main": [[{ "node": "Buscar mensaje y preparar envío", "type": "main", "index": 0 }]] },
+    "Buscar mensaje y preparar envío": { "main": [[{ "node": "¿Se puede responder?", "type": "main", "index": 0 }]] },
+    "¿Se puede responder?": { "main": [
+      [{ "node": "Envío a archivo", "type": "main", "index": 0 }],
+      [{ "node": "No se puede responder", "type": "main", "index": 0 }]
+    ] },
+    "Envío a archivo": { "main": [[{ "node": "Registrar en respuestas.jsonl", "type": "main", "index": 0 }]] },
+    "Registrar en respuestas.jsonl": { "main": [[{ "node": "Confirmar a la app", "type": "main", "index": 0 }]] }
+  },
+  "pinData": {}
+}
