@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Birrete de graduación con un "bocadillo" de mensaje -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M54,32 L82,44 L54,56 L26,44 Z" />
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M38,50 L38,62 C38,67 46,71 54,71 C62,71 70,67 70,62 L70,50 L54,57 Z" />
+    <path android:fillColor="#7FD3D7"
+        android:pathData="M78,46 L80,46 L80,62 L78,62 Z" />
+    <path android:fillColor="#7FD3D7"
+        android:pathData="M79,66 m-3,0 a3,3 0,1 1,6 0 a3,3 0,1 1,-6 0" />
+</vector>

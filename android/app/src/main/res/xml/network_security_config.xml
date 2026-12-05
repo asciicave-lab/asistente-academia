@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  n8n corre en el ordenador de la academia y se accede por la red local (http://192.168.x.x:5678),
+  así que se permite HTTP sin cifrar. En producción, n8n iría en un servidor con HTTPS
+  y esta excepción se eliminaría.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

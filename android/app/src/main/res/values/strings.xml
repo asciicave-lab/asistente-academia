@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Claustro</string>
+    <string name="academia">Centro de estudios Claustro</string>
+    <string name="bienvenida">¿En qué podemos ayudarte?</string>
+
+    <string name="tipo_falta">Avisar de una falta</string>
+    <string name="tipo_falta_desc">Si un alumno no puede venir a clase</string>
+    <string name="tipo_info">Pedir información</string>
+    <string name="tipo_info_desc">Precios, horarios y asignaturas</string>
+    <string name="tipo_prueba">Clase de prueba</string>
+    <string name="tipo_prueba_desc">Reserva una primera clase sin compromiso</string>
+    <string name="tipo_otra">Otra consulta</string>
+    <string name="tipo_otra_desc">Cambios de horario, dudas, sugerencias…</string>
+
+    <string name="zona_profesor">Zona profesor</string>
+    <string name="ajustes">Ajustes</string>
+    <string name="tu_nombre">Tu nombre</string>
+    <string name="contacto">Teléfono o email</string>
+    <string name="alumno">Nombre del alumno (opcional)</string>
+    <string name="mensaje">Mensaje</string>
+    <string name="enviar">Enviar</string>
+    <string name="enviando">Enviando…</string>
+    <string name="volver_inicio">Volver al inicio</string>
+    <string name="guardar">Guardar</string>
+    <string name="url_n8n">Dirección de n8n</string>
+    <string name="url_n8n_ayuda">Ejemplo: http://192.168.1.50:5678 (la IP del ordenador donde corre n8n). En el emulador: http://10.0.2.2:5678</string>
+    <string name="clave_app">Clave de la app</string>
+    <string name="clave_app_ayuda">La misma que ACADEMIA_CLAVE_APP en el archivo .env de n8n</string>
+    <string name="clave_profesor">Clave de profesor</string>
+    <string name="entrar">Entrar</string>
+    <string name="cancelar">Cancelar</string>
+    <string name="actualizar">Actualizar</string>
+    <string name="copiar_respuesta">Copiar respuesta</string>
+    <string name="responder">Responder</string>
+    <string name="respuesta_sugerida">Respuesta sugerida</string>
+    <string name="respuesta_revisar">Revísala antes de enviarla</string>
+    <string name="mensaje_original">Mensaje</string>
+    <string name="bandeja_vacia">No hay mensajes todavía.</string>
+</resources>

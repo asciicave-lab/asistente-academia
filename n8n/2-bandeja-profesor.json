@@ -1,0 +1,94 @@
+{
+  "id": "AcademiaBndjWf02",
+  "name": "Academia · 2 · Bandeja del profesor",
+  "active": false,
+  "settings": { "executionOrder": "v1", "timezone": "Europe/Madrid" },
+  "nodes": [
+    {
+      "id": "d2000000-0002-4000-8000-000000000001",
+      "name": "Petición de la bandeja",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 300],
+      "webhookId": "7c1e2a40-1b2c-4d3e-9f10-acad00000002",
+      "parameters": { "httpMethod": "GET", "path": "academia/bandeja", "responseMode": "responseNode", "options": {} }
+    },
+    {
+      "id": "d2000000-0002-4000-8000-000000000002",
+      "name": "¿Clave de profesor correcta?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [220, 300],
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "loose" },
+          "conditions": [{
+            "id": "e2000000-0000-4000-8000-000000000001",
+            "leftValue": "={{ $json.headers['x-profesor-clave'] }}",
+            "rightValue": "={{ $env.ACADEMIA_CLAVE_PROFESOR }}",
+            "operator": { "type": "string", "operation": "equals" }
+          }],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "d2000000-0002-4000-8000-000000000003",
+      "name": "Rechazar (401)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [440, 500],
+      "parameters": { "respondWith": "json", "responseBody": "={{ { \"ok\": false, \"error\": \"Clave de profesor incorrecta\" } }}", "options": { "responseCode": 401 } }
+    },
+    {
+      "id": "d2000000-0002-4000-8000-000000000004",
+      "name": "Leer mensajes.jsonl",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [440, 300],
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput",
+      "parameters": { "fileSelector": "={{ $env.ARCHIVOS }}/academia/mensajes.jsonl", "options": {} }
+    },
+    {
+      "id": "d2000000-0002-4000-8000-000000000005",
+      "name": "Extraer texto",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [660, 300],
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput",
+      "parameters": { "operation": "text", "options": {} }
+    },
+    {
+      "id": "d2000000-0002-4000-8000-000000000006",
+      "name": "Ordenar y resumir",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [880, 300],
+      "parameters": {
+        "jsCode": "// Cada línea del archivo es un mensaje en JSON. Los más recientes primero, máximo 100.\nconst texto = $input.first()?.json?.data ?? '';\nconst mensajes = String(texto).split('\\n').filter((l) => l.trim()).flatMap((l) => {\n  try { return [JSON.parse(l)]; } catch { return []; }\n}).reverse();\n\nconst porCategoria = {};\nfor (const m of mensajes) porCategoria[m.categoria] = (porCategoria[m.categoria] ?? 0) + 1;\n\nreturn [{ json: {\n  ok: true,\n  total: mensajes.length,\n  urgentes: mensajes.filter((m) => m.urgencia === 'ALTA').length,\n  porCategoria,\n  mensajes: mensajes.slice(0, 100),\n} }];"
+      }
+    },
+    {
+      "id": "d2000000-0002-4000-8000-000000000007",
+      "name": "Responder con la bandeja",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1100, 300],
+      "parameters": { "respondWith": "json", "responseBody": "={{ $json }}", "options": {} }
+    }
+  ],
+  "connections": {
+    "Petición de la bandeja": { "main": [[{ "node": "¿Clave de profesor correcta?", "type": "main", "index": 0 }]] },
+    "¿Clave de profesor correcta?": { "main": [
+      [{ "node": "Leer mensajes.jsonl", "type": "main", "index": 0 }],
+      [{ "node": "Rechazar (401)", "type": "main", "index": 0 }]
+    ] },
+    "Leer mensajes.jsonl": { "main": [[{ "node": "Extraer texto", "type": "main", "index": 0 }]] },
+    "Extraer texto": { "main": [[{ "node": "Ordenar y resumir", "type": "main", "index": 0 }]] },
+    "Ordenar y resumir": { "main": [[{ "node": "Responder con la bandeja", "type": "main", "index": 0 }]] }
+  },
+  "pinData": {}
+}
